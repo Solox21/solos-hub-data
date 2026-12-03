@@ -1,5 +1,12 @@
 {
- "anime": [],
+ "anime": [
+  {
+   "id": "my-dragonball-gt-mx7r265g",
+   "title": "Dragonball GT",
+   "sea": "now",
+   "date": "2026-12"
+  }
+ ],
  "games": [
   {
    "id": "kirby-and-the-world-beyond",
