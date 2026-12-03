@@ -102,11 +102,11 @@ function savePrefs(){const at=new Date().toISOString();lastSave=at;try{localStor
 /* a snapshot older than our last local save is ignored, so a tap never flips back */
 function subPrefs(){if(sub||!hasDB())return;sub=true;DB.doc("animeprefs/solo").onSnapshot(d=>{if(!d.exists)return;/* snapshot data is read-only: copy it, or later taps silently do nothing */const x=JSON.parse(JSON.stringify(d.data()||{}));
   if(lastSave&&(!x.at||String(x.at)<lastSave))return;
-  P.list=x.list||{};P.rate=x.rate||{};P.watch=x.watch||{};P.wat=x.wat||{};P.done=x.done||{};P.later=x.later||{};fixWatch();if(window.HUB&&HUB.view==="anime"){render();if(S.open)detail(S.open)}},()=>{})}
+  P.list=x.list||{};P.rate=x.rate||{};P.watch=x.watch||{};P.wat=x.wat||{};P.done=x.done||{};P.later=x.later||{};fixWatch();if(window.HUB&&HUB.view==="anime"){render();if(S.open)detail(S.open)}homeRefresh()},()=>{})}
 
 /* ---------- posters: your own uploads (doc animeposters/<id> {img}) ---------- */
 let POST={},psub=false,bulk=false;
-function subPosters(){if(psub||!hasDB())return;psub=true;DB.collection("animeposters").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{if(d.exists){const x=d.data();if(x&&typeof x.img==="string"&&x.img.startsWith("/_blob/"))o[d.id]=x.img}});POST=o;if(window.HUB&&HUB.view==="anime"){render();if(S.open)detail(S.open)}},()=>{})}
+function subPosters(){if(psub||!hasDB())return;psub=true;DB.collection("animeposters").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{if(d.exists){const x=d.data();if(x&&typeof x.img==="string"&&x.img.startsWith("/_blob/"))o[d.id]=x.img}});POST=o;if(window.HUB&&HUB.view==="anime"){render();if(S.open)detail(S.open)}homeRefresh()},()=>{})}
 async function upOne(id,file){const a=await window.claude.use("assets");if(!a)throw 0;const r=await a.upload(file);await DB.doc("animeposters/"+id).set({img:r.url,at:new Date().toISOString()})}
 function pickPoster(id){if(!hasDB()){toastA("Open this page in Claude to add posters.");return}const f=document.createElement("input");f.type="file";f.accept="image/*";
   f.onchange=async()=>{const file=f.files&&f.files[0];if(!file)return;if(file.size>15e6){toastA("Picture too big (max 15 MB).");return}toastA("Uploading poster…");try{await upOne(id,file);toastA("Poster added")}catch(e){toastA("Couldn't upload. Try again.")}};f.click()}
@@ -126,7 +126,7 @@ function subCustom(){if(csub||!hasDB())return;csub=true;DB.collection("animecust
   for(let i=L.length-1;i>=0;i--)if(L[i].custom)L.splice(i,1);
   snap.docs.forEach(d=>{if(!d.exists)return;const x=JSON.parse(JSON.stringify(d.data()||{}));if(!x.title)return;
     L.push({id:d.id,title:String(x.title),sea:SEAS[x.sea]?x.sea:"now",date:x.date||new Date().toISOString().slice(0,7),kind:x.kind||"Added by me",studio:x.studio||"",premise:x.premise||"",genres:Array.isArray(x.genres)&&x.genres.length?x.genres:["Anime"],stream:x.stream||"",lc:0,lib:true,custom:true})});
-  if(window.HUB&&HUB.view==="anime"){keepRender();if(S.open)detail(S.open)}},()=>{})}
+  if(window.HUB&&HUB.view==="anime"){keepRender();if(S.open)detail(S.open)}homeRefresh()},()=>{})}
 const GEN=["Isekai","Action","Fantasy","Comedy","Dark fantasy","Magic","Game world","OP hero","Adventure","Supernatural","Martial arts","Romance","Sci-fi","Donghua"];
 function addForm(id){if(!hasDB()){toastA("Not ready yet — try again in a second.");return}
   const a=id?L.find(x=>x.id===id&&x.custom):null;let d=$("an-add");
@@ -168,7 +168,8 @@ function showUpd(){const h=document.querySelector("#v-anime .an-head");if(!h)ret
   if(!s){s=document.createElement("span");s.className="an-upd";h.append(s)}
   s.textContent="Episodes updated "+u.getDate()+" "+MON[u.getMonth()]+", "+String(u.getHours()).padStart(2,"0")+":"+String(u.getMinutes()).padStart(2,"0")}
 let INFO={},isub=false;
-function subInfo(){if(isub||!hasDB())return;isub=true;DB.collection("animeinfo").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{if(d.exists)o[d.id]=d.data()||{}});INFO=o;if(window.HUB&&HUB.view==="anime")render();if(S.open)detail(S.open)},()=>{})}
+function subInfo(){if(isub||!hasDB())return;isub=true;DB.collection("animeinfo").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{if(d.exists)o[d.id]=d.data()||{}});INFO=o;if(window.HUB&&HUB.view==="anime")render();if(S.open)detail(S.open);homeRefresh()},()=>{})}
+let hrT=null;function homeRefresh(){if(!window.HUB||HUB.view!=="home")return;clearTimeout(hrT);hrT=setTimeout(()=>HUB.renderHome(),150)}
 function toastA(m){if(typeof toast==="function")toast(m);else console.log(m)}
 
 /* ---------- state ---------- */
@@ -279,5 +280,12 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ad=$("an-add");if(ad&&!ad.hidden){ad.hidden=true;return}if(S.open)close()});
 document.addEventListener("change",e=>{const sel=e.target.closest&&e.target.closest("select[data-aeps]");if(!sel)return;const id=sel.dataset.aeps;if(!W(id))return;P.watch[id]=+sel.value||0;P.wat[id]=new Date().toISOString();savePrefs();if(S.open===id)detail(id);keepRender();toastA(+sel.value?"Saved: watched up to episode "+sel.value:"Saved: not started")});
 document.addEventListener("input",e=>{if(e.target.id==="an-q"){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$("an-q");if(q){q.focus();q.setSelectionRange(pos,pos)}}});
-return {render,list:L};
+/* ---------- for the Home page: anime starting soon ---------- */
+function prep(){subPrefs();subPosters();subInfo();subCustom()}
+function startDay(a){const d=String(a.date||"");return d.length===4?d+"-01-01":d.length===7?d+"-01":d}
+function soon(days){const t=TODAY(),lim=new Date(Date.now()+days*864e5).toISOString().slice(0,10);
+  return L.filter(a=>P.rate[a.id]!==-1&&startDay(a)>t&&startDay(a)<=lim).sort((a,b)=>startDay(a).localeCompare(startDay(b))||score(b)-score(a))}
+function pic(id){return POST[id]||(INFO[id]&&/^https:\/\/image\.tmdb\.org\//.test(INFO[id].poster||"")?INFO[id].poster:"")}
+function open(id){if(window.HUB)HUB.go("anime");setTimeout(()=>detail(id),50)}
+return {render,list:L,prep,soon,pic,open,startDay,mine:id=>W(id)||LA(id)||!!P.list[id]};
 })();

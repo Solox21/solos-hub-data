@@ -54,6 +54,7 @@ function renderHome(){
       if(d<=7)pill.classList.add("soon");
       b.append(th,tx,pill);b.onclick=()=>{go("radar");jumpTo(g)};gr.append(b)});
     rel.append(gr)}
+  renderAnimeSoon(today);
   const nl=$("h-news");nl.textContent="";const news=(report&&report.news)||[];
   if(!news.length)nl.append(el("li","hnone",loaded?"No news today.":"—"));
   news.slice(0,4).forEach(it=>{const li=el("li");const g=findGame(it.game);const b=el(g?"button":"span","hnb",it.game||"");if(g){b.type="button";b.onclick=()=>{go("radar");jumpTo(g)}}li.append(b,el("span",null,it.text||""));nl.append(li)});
@@ -73,6 +74,26 @@ function renderHome(){
   const bar=el("div","hprog");const fill=el("i");const em=el("em");em.style.width=(t?Math.round(n/t*100):0)+"%";fill.append(em);
   bar.append(el("b",null,n+" / "+t),el("span",null," cheats unlocked"),fill);hc.append(bar);
   hc.append(el("p","hnote",n?"Tick more on the Cheats tab as you unlock them.":"Cheats open after you finish the story. Tick them on the Cheats tab as you unlock them."))}
+
+/* ---------- Home: anime starting soon (from the Anime Radar list) ---------- */
+function renderAnimeSoon(today){const box=$("h-anime");if(!box)return;
+  if(typeof ANIME==="undefined"||!ANIME.soon){$("h-animec").hidden=true;return}
+  ANIME.prep();box.textContent="";
+  let list=ANIME.soon(45);const more=list.length;
+  if(!list.length)list=ANIME.soon(120);
+  const mine=list.filter(a=>ANIME.mine(a.id));const rest=list.filter(a=>!ANIME.mine(a.id));
+  list=mine.concat(rest).slice(0,6).sort((a,b)=>ANIME.startDay(a).localeCompare(ANIME.startDay(b)));
+  if(!list.length){box.append(el("div","hnone","No new anime starting in the next weeks."));return}
+  box.append(el("p","hsum",more+" starting in the next 6 weeks"+(mine.length?" · "+mine.length+" on your lists":"")));
+  const gr=el("div","hrg");
+  list.forEach(a=>{const b=el("button","hr");b.type="button";const th=el("span","hth");th.style.background="#1a1030";
+    const u=ANIME.pic(a.id);if(u){const im=el("img");im.src=u;im.alt="";im.loading="lazy";im.onerror=()=>im.remove();th.append(im)}
+    const tx=el("span","htx");tx.append(el("b",null,a.title),el("span",null,[ANIME.mine(a.id)?"★ Your list":"",a.kind,a.stream].filter(Boolean).join(" · ")));
+    const sd=ANIME.startDay(a),d=Math.round((parse(sd)-today)/864e5),exact=String(a.date).length===10;
+    const pill=el("span","hdate",exact?(d<=1?"Tomorrow":d<=7?"In "+d+" days":fmtShort(parse(sd),false)):fmtShort(parse(sd),true).replace(/ \d+ /," "));
+    if(exact&&d<=7)pill.classList.add("soon");
+    b.append(th,tx,pill);b.onclick=()=>ANIME.open(a.id);gr.append(b)});
+  box.append(gr)}
 
 /* ---------- Home news feed (doc meta/news: gaming + anime) ---------- */
 let NEWS=null,feedKind="gaming";try{feedKind=localStorage.getItem("hub_feed")||"gaming"}catch(e){}
