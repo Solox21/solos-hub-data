@@ -54,4 +54,22 @@ jobs:
                   if ne.get("season_number") == sn and ne.get("air_date", "") > today: nxt = [ne.get("episode_number"), ne.get("air_date"), ""]
               new = dict(x)
               new.update({"eps": [[e[0], e[1]] for e in eps], "epsTotal": max(len(se.get("episodes", [])), x.get("epsTotal") or 0),
-                          "epsAired": len([e for e in se.get("episodes", []) if
+                          "epsAired": len([e for e in se.get("episodes", []) if (e.get("air_date") or "9") <= today]),
+                          "lastEp": ({"n": aired[-1][0], "d": aired[-1][1], "t": aired[-1][2]} if aired else x.get("lastEp")),
+                          "nextEp": ({"n": nxt[0], "d": nxt[1]} if nxt else None), "epsAt": today})
+              strip = lambda d: {k: v for k, v in d.items() if k != "epsAt"}
+              if strip(new) != strip(x):
+                  info[aid] = new; changed += 1
+                  print(f"{aid}: last={new['lastEp'] and new['lastEp']['n']} next={new['nextEp'] and new['nextEp']['n']}")
+          if changed:
+              data["at"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+              json.dump(data, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+          print("changed:", changed)
+          PY
+          python3 /tmp/eps.py
+      - name: Save
+        run: |
+          git config user.name "Solo's Hub bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Anime episodes $(date -u +%F)" && git push)
