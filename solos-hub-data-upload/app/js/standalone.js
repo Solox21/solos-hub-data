@@ -16,16 +16,19 @@ async function load(){
   if(!store){try{store=await (await fetch("data/seed.json",{cache:"no-store"})).json()}catch(e){store={}}save()}
   return store}
 const ready=load();
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 /* ---- automatic data updates ----
    New games, anime episodes, posters and guides come from GitHub (updated by Claude every 3 days).
    Only catalog data is replaced. Your ratings, watchlist, episodes, photos and imports stay. */
-const REMOTE="https://raw.githubusercontent.com/Solox21/solos-hub-data/main/hub-data.json";
+const RAW_ROOT="https://raw.githubusercontent.com/Solox21/solos-hub-data/main/";
+/* the files may sit at the top of the project or inside the uploaded folder */
+const BASES=[RAW_ROOT,RAW_ROOT+"solos-hub-data-upload/"];
+let BASE=lsGet("hub_base")||BASES[0];
 const CATALOG=["games","guides","animeinfo","animeposters","meta","carmap"];
 const GAME_USER=["rating","ratedAt","liked","likedAt","hidden","removedAt"];
 const AT_KEY="hub_data_at",IDS_KEY="hub_cat_ids",CHK_KEY="hub_data_chk";
-function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function applyData(x){
   if(!x||x.app!=="solos-hub"||!x.db||!x.at)return false;
   const cur=lsGet(AT_KEY)||"";if(x.at<=cur)return false;
@@ -42,6 +45,7 @@ function applyData(x){
     for(const id in old)if(!(id in out)&&!was.has(id)&&!(x.base&&x.base[col]&&x.base[col].includes(id)))out[id]=old[id];
     store[col]=out;newIds[col]=Object.keys(src)}
   save();lsSet(IDS_KEY,JSON.stringify(newIds));lsSet(AT_KEY,x.at);
+  if(x.blobmap)for(const k in x.blobmap){const v=x.blobmap[k];if(typeof v==="string"&&v.startsWith(RAW_ROOT+"img/"))x.blobmap[k]=BASE+v.slice(RAW_ROOT.length)}
   if(x.blobmap&&"caches" in window)caches.open("hub-remote").then(c=>c.put("/data/blobmap-remote.json",new Response(JSON.stringify(x.blobmap),{headers:{"Content-Type":"application/json"}}))).then(()=>{
     if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage("blobmap")}).catch(()=>{});
   CATALOG.forEach(notify);return true}
@@ -53,22 +57,44 @@ function checkUpdates(force){
   const last=+(lsGet(CHK_KEY)||0);if(!force&&Date.now()-last<3*3600e3)return Promise.resolve(null);
   checking=(async()=>{await ready;let changed=false;
     try{changed=applyData(await getJSON("data/hub-data.json",5000))||changed}catch(e){}
-    try{changed=applyData(await getJSON(REMOTE+"?t="+Date.now(),12000))||changed;lsSet(CHK_KEY,String(Date.now()))}catch(e){if(force)throw e}
+    let rem=null,err=null;
+    for(const b of [BASE,...BASES.filter(x=>x!==BASE)]){try{rem=await getJSON(b+"hub-data.json?t="+Date.now(),12000);if(BASE!==b){BASE=b;lsSet("hub_base",b);lsSet(AT_KEY,"")}break}catch(e){err=e}}
+    if(rem){changed=applyData(rem)||changed;lsSet(CHK_KEY,String(Date.now()))}else if(force)throw err
     if(changed)toastUpd("Neue Daten geladen ✓");return changed})().finally(()=>{checking=null});
   return checking}
 function toastUpd(t){const d=document.createElement("div");d.className="sa-toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3500)}
+/* ---- your own anime & games -> GitHub (custom.json), so GitHub can look them up (TMDB / Steam) ---- */
+const GH_API="https://api.github.com/repos/Solox21/solos-hub-data/contents/";
+async function ghToken(){let t=lsGet("hub_gh_token");if(!t){try{const j=await getJSON("data/sync.json",3000);if(j&&j.token){t=j.token;lsSet("hub_gh_token",t)}}catch(e){}}return t||""}
+function customPayload(){const by=(a,b)=>a.id<b.id?-1:1;
+  const anime=Object.entries(store.animecustom||{}).map(([id,x])=>({id,title:x.title||"",sea:x.sea||"",date:x.date||""})).filter(x=>x.title).sort(by);
+  const games=Object.entries(store.games||{}).filter(([id,x])=>x&&x.addedBy==="solo").map(([id,x])=>({id,title:x.title||"",note:x.note||"",video:x.video||""})).filter(x=>x.title).sort(by);
+  return {anime,games}}
+let syncT=null;function scheduleSync(){clearTimeout(syncT);syncT=setTimeout(()=>syncCustom().catch(()=>{}),2500)}
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+async function syncCustom(force){await ready;const t=await ghToken();if(!t)return false;
+  const body=JSON.stringify(customPayload(),null,1);if(!force&&body===lsGet("hub_custom_sent"))return false;
+  const path=(BASE.endsWith("solos-hub-data-upload/")?"solos-hub-data-upload/":"")+"custom.json";
+  const h={Authorization:"Bearer "+t,Accept:"application/vnd.github+json"};
+  let sha;const r=await fetch(GH_API+path+"?ref=main",{headers:h,cache:"no-store"});if(r.ok)sha=(await r.json()).sha;else if(r.status===401||r.status===403){toastUpd("GitHub-Sync: Schlüssel ungültig (⚙)");return false}
+  const put=await fetch(GH_API+path,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},h),body:JSON.stringify({message:"My anime & games from the app",content:b64(body),sha,branch:"main"})});
+  if(!put.ok){if(put.status===409||put.status===422)scheduleSync();return false}
+  lsSet("hub_custom_sent",body);lsSet("hub_custom_at",new Date().toISOString());toastUpd("Gesendet – Infos & Cover kommen in ca. 2–3 Min ✓");
+  setTimeout(()=>checkUpdates(true).catch(()=>{}),150000);setTimeout(()=>checkUpdates(true).catch(()=>{}),300000);return true}
+ready.then(()=>setTimeout(scheduleSync,4000));
+
 /* ---- app updates: new looks/features come from GitHub too, so the APK only has to be installed once ----
    Files are downloaded completely first, then used from the next start on (served by the service worker). */
-const APP_BASE="https://raw.githubusercontent.com/Solox21/solos-hub-data/main/app/";
-const APP_V_KEY="hub_app_v",BUNDLED_APP_V=1;
+
+const APP_V_KEY="hub_app_v",BUNDLED_APP_V=2;
 async function checkAppUpdate(){
   if(!("caches" in window))return false;
   const cur=+(lsGet(APP_V_KEY)||BUNDLED_APP_V);
-  const man=await getJSON(APP_BASE+"version.json?t="+Date.now(),10000);
+  const man=await getJSON(BASE+"app/"+"version.json?t="+Date.now(),10000);
   if(!man||!(+man.v>cur)||!Array.isArray(man.files)||!man.files.length)return false;
   const got=[];
   for(const f of man.files){if(!/^[a-z0-9_\-\/.]+$/i.test(f)||f.includes(".."))return false;
-    const r=await fetch(APP_BASE+f+"?v="+man.v,{cache:"no-store"});if(!r.ok)return false;got.push([f,await r.blob()])}
+    const r=await fetch(BASE+"app/"+f+"?v="+man.v,{cache:"no-store"});if(!r.ok)return false;got.push([f,await r.blob()])}
   const mime=f=>f.endsWith(".html")?"text/html; charset=utf-8":f.endsWith(".css")?"text/css; charset=utf-8":f.endsWith(".js")?"application/javascript; charset=utf-8":f.endsWith(".json")?"application/json":f.endsWith(".png")?"image/png":f.endsWith(".jpg")?"image/jpeg":"application/octet-stream";
   await caches.delete("hub-app-next");const c=await caches.open("hub-app-next");
   for(const [f,b] of got)await c.put("/"+f,new Response(b,{headers:{"Content-Type":mime(f)}}));
@@ -77,12 +103,12 @@ async function checkAppUpdate(){
   for(const req of await c.keys())await live.put(req,await c.match(req));
   await caches.delete("hub-app-next");lsSet(APP_V_KEY,String(man.v));
   toastUpd("App-Update geladen – beim nächsten Öffnen aktiv ✓");return true}
-ready.then(()=>setTimeout(()=>{checkUpdates(false).catch(()=>{});checkAppUpdate().catch(()=>{})},1500));
+ready.then(()=>setTimeout(()=>{checkUpdates(false).catch(()=>{}).finally(()=>checkAppUpdate().catch(()=>{}))},1500));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdates(false).catch(()=>{})});
 function split(path){const p=String(path).split("/");return [p[0],p.slice(1).join("/")]}
 function docSnap(col,id){const d=store[col]&&store[col][id];return {id,exists:d!==undefined,data:()=>clone(d)}}
 function colSnap(col){const c=store[col]||{};return {docs:Object.keys(c).map(id=>docSnap(col,id))}}
-function notify(col){listeners.forEach(l=>{if(l.col===col)setTimeout(()=>l.fire(),0)})}
+function notify(col){listeners.forEach(l=>{if(l.col===col)setTimeout(()=>l.fire(),0)});if(col==="animecustom"||col==="games")scheduleSync()}
 const db={
   doc(path){const [col,id]=split(path);return {
     async get(){await ready;return docSnap(col,id)},
@@ -118,19 +144,23 @@ async function importAll(file){const x=JSON.parse(await file.text());if(!x||x.ap
   for(const k in (x.pics||{})){const b=await (await fetch(x.pics[k])).blob();await putBlob(k,b)}location.reload()}
 function settings(){let d=document.getElementById("sa-dlg");
   if(!d){d=document.createElement("div");d.id="sa-dlg";d.className="sa-dlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","App settings");
-    d.innerHTML='<div class="sa-box"><button type="button" class="sa-x" aria-label="Close">✕</button><h2>Solo\'s Hub · App</h2><p>Your data is saved on <b>this device</b>. To move it to your phone or PC, export a backup here and import it there.</p><div class="sa-act"><button type="button" class="sa-b" data-sa="exp">⬇ Export backup</button><label class="sa-b">⬆ Import backup<input type="file" accept="application/json,.json" hidden></label><button type="button" class="sa-b" data-sa="upd">🔄 Jetzt nach neuen Daten suchen</button><button type="button" class="sa-b warn" data-sa="reset">Reset to starting data</button></div><p class="sa-note sa-at"></p><p class="sa-note">New games, anime episodes and guides arrive automatically (Claude updates them every 3 days). Not in the app: AI photo matching. Anime posters load from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>';
+    d.innerHTML='<div class="sa-box"><button type="button" class="sa-x" aria-label="Close">✕</button><h2>Solo\'s Hub · App</h2><p>Your data is saved on <b>this device</b>. To move it to your phone or PC, export a backup here and import it there.</p><div class="sa-act"><button type="button" class="sa-b" data-sa="exp">⬇ Export backup</button><label class="sa-b">⬆ Import backup<input type="file" accept="application/json,.json" hidden></label><button type="button" class="sa-b" data-sa="upd">🔄 Jetzt nach neuen Daten suchen</button><button type="button" class="sa-b warn" data-sa="reset">Reset to starting data</button></div><div class="sa-sync"><b>Eigene Anime & Spiele</b><span class="sa-sst"></span><div class="sa-row"><input type="password" class="sa-tok" placeholder="GitHub-Schlüssel (github_pat_…)" autocomplete="off"><button type="button" class="sa-b sm" data-sa="tok">Speichern</button></div></div><p class="sa-note sa-at"></p><p class="sa-note">New games, anime episodes and guides arrive automatically (Claude updates them every 3 days). Not in the app: AI photo matching. Anime posters load from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>';
     document.body.append(d);
     d.addEventListener("click",e=>{if(e.target===d||e.target.closest(".sa-x"))d.hidden=true;const b=e.target.closest("[data-sa]");if(!b)return;
       if(b.dataset.sa==="exp")exportAll();
-      if(b.dataset.sa==="upd"){b.disabled=true;b.textContent="Suche…";Promise.all([checkUpdates(true),checkAppUpdate().catch(()=>false)]).then(([c,a])=>{if(!c&&!a)toastUpd("Alles aktuell ✓");showAt(d)}).catch(()=>toastUpd("Keine Verbindung – später nochmal")).finally(()=>{b.disabled=false;b.textContent="🔄 Jetzt nach neuen Daten suchen"})}
+      if(b.dataset.sa==="tok"){const v=d.querySelector(".sa-tok").value.trim();if(v){lsSet("hub_gh_token",v);d.querySelector(".sa-tok").value="";syncCustom(true).then(ok=>{toastUpd(ok?"GitHub-Sync aktiv ✓":"Gespeichert");showAt(d)})}}
+      if(b.dataset.sa==="upd"){b.disabled=true;b.textContent="Suche…";checkUpdates(true).then(async c=>[c,await checkAppUpdate().catch(()=>false)]).then(([c,a])=>{if(!c&&!a)toastUpd("Alles aktuell ✓");showAt(d)}).catch(()=>toastUpd("Keine Verbindung – später nochmal")).finally(()=>{b.disabled=false;b.textContent="🔄 Jetzt nach neuen Daten suchen"})}
       if(b.dataset.sa==="reset"&&confirm("Reset everything on this device to the starting data? Export a backup first if you want to keep your changes.")){[KEY,AT_KEY,IDS_KEY,CHK_KEY,APP_V_KEY].forEach(k=>localStorage.removeItem(k));Promise.resolve("caches" in window&&caches.delete("hub-app")).finally(()=>location.reload())}});
     d.querySelector('input[type=file]').addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)importAll(f).catch(()=>alert("Couldn't read that backup."))})}
   showAt(d);d.hidden=false}
-function showAt(d){const a=lsGet(AT_KEY);const el=d.querySelector(".sa-at");if(el)el.textContent=(a?"Datenstand: "+new Date(a).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"}):"Datenstand: Installation")+" · App-Version "+(lsGet(APP_V_KEY)||BUNDLED_APP_V)}
+function showAt(d){ghToken().then(t=>{const el=d.querySelector(".sa-sst");if(el)el.textContent=t?" ✓ wird automatisch an GitHub gesendet und dort nachgeschlagen (TMDB / Steam)":" – noch kein GitHub-Schlüssel"});const a=lsGet(AT_KEY);const el=d.querySelector(".sa-at");if(el)el.textContent=(a?"Datenstand: "+new Date(a).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"}):"Datenstand: Installation")+" · App-Version "+(lsGet(APP_V_KEY)||BUNDLED_APP_V)}
 window.addEventListener("DOMContentLoaded",()=>{const tin=document.querySelector(".top .tin");if(!tin)return;
+  const rf=document.createElement("button");rf.type="button";rf.className="sa-gear sa-rf";rf.setAttribute("aria-label","Check for new data");rf.title="Neue Daten suchen";rf.textContent="⟳";
+  rf.onclick=()=>{if(rf.classList.contains("spin"))return;rf.classList.add("spin");checkUpdates(true).then(async c=>[c,await checkAppUpdate().catch(()=>false)]).then(([c,a])=>{if(!c&&!a)toastUpd("Alles aktuell ✓")}).catch(()=>toastUpd("Keine Verbindung – später nochmal")).finally(()=>rf.classList.remove("spin"))};tin.append(rf);
   const b=document.createElement("button");b.type="button";b.className="sa-gear";b.setAttribute("aria-label","App settings and backup");b.textContent="⚙";b.onclick=settings;tin.append(b);
   const st=document.createElement("style");st.textContent=`.standalone .rfb,.standalone [data-abulk],.standalone [data-lkbulk],.standalone .gst .busy{display:none!important}
 .sa-gear{all:unset;cursor:pointer;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;font-size:19px;color:var(--muted);flex:none}
+.sa-rf{font-size:22px;margin-left:auto;margin-right:-10px}.sa-rf.spin{animation:sa-spin .8s linear infinite;pointer-events:none}@keyframes sa-spin{to{transform:rotate(360deg)}}
 .sa-gear:hover{color:var(--fg);background:var(--surface)}.sa-gear:focus-visible{outline:2px solid var(--accent)}
 .sa-dlg{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.75)}.sa-dlg[hidden]{display:none!important}
 .sa-box{position:relative;width:min(520px,100%);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:22px}
@@ -138,6 +168,9 @@ window.addEventListener("DOMContentLoaded",()=>{const tin=document.querySelector
 .sa-act{display:grid;gap:8px;margin:14px 0}.sa-b{all:unset;cursor:pointer;text-align:center;padding:11px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font:700 14px var(--body,system-ui)}
 .sa-b:hover{border-color:var(--accent)}.sa-b.warn{color:#ff8a8a}.sa-note{font-size:12px!important}
 .sa-toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:130;background:var(--surface-2);color:var(--fg);border:1px solid var(--line);padding:10px 16px;border-radius:999px;font:600 14px var(--body,system-ui);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.sa-sync{margin:6px 0 4px;font-size:13.5px;color:var(--muted)}.sa-sync b{color:var(--fg)}
+.sa-row{display:flex;gap:8px;margin-top:8px}.sa-tok{flex:1;min-width:0;font:500 14px var(--body,system-ui);color:var(--fg);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.sa-b.sm{padding:9px 12px}
 .sa-b[disabled]{opacity:.6;cursor:wait}
 .sa-x{all:unset;cursor:pointer;position:absolute;top:10px;right:10px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--surface-2)}`;
   document.head.append(st)});

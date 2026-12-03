@@ -1,0 +1,26 @@
+/* ARISE theme — only in the standalone app (html.standalone). Shadow-purple frame, violet glow accents. */
+html.standalone{
+  --bg:#0a0612; --surface:#140c22; --surface-2:#1c1130; --line:#2c1c47;
+  --fg:#f2ecff; --muted:#b8a6d8; --faint:#7d6b9d;
+  --accent:#b26bff; --now:#c58bff; --hot:#ff5cc8; --warn:#ffb547;
+  --glow:0 0 18px rgba(178,107,255,.45);
+}
+html.standalone body{
+  background:
+    linear-gradient(180deg,rgba(10,6,18,.55) 0%,rgba(10,6,18,.92) 38%,var(--bg) 70%),
+    url("../img/arise.jpg") center top/min(760px,140vw) auto no-repeat fixed,
+    var(--bg);
+}
+/* Anime Radar keeps its dark cinema look, but in shadow purple */
+html.standalone body.v-anime{--bg:#07040d;--surface:#130b1f;--surface-2:#1b112c;--line:#2a1b42;--accent:#b26bff;background:
+    linear-gradient(180deg,rgba(7,4,13,.7) 0%,rgba(7,4,13,.95) 35%,#07040d 65%),
+    url("../img/arise.jpg") center top/min(760px,140vw) auto no-repeat fixed,#07040d}
+html.standalone .logo{text-shadow:var(--glow)}
+html.standalone .logo span{color:var(--accent)}
+html.standalone .top{background:color-mix(in srgb,var(--bg) 78%,transparent)}
+html.standalone .nv[aria-current="page"]{box-shadow:var(--glow)}
+html.standalone .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#120a1f;box-shadow:var(--glow)}
+html.standalone .card,html.standalone .acard .ac-art{transition:box-shadow .2s}
+html.standalone .card:hover{box-shadow:var(--glow)}
+html.standalone .acard:hover .ac-art{box-shadow:var(--glow)}
+html.standalone .abtn.pri,html.standalone .abtn.on{box-shadow:var(--glow)}

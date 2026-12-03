@@ -12,7 +12,7 @@ function go(v,opts){opts=opts||{};v=LEGACY[v]||v;if(!VIEWS[v])v="home";
   for(const [k,id] of Object.entries(VIEWS))$(id).hidden=k!==v;
   document.body.className="v-"+v;
   document.querySelectorAll("[data-nav]").forEach(b=>{const n=b.dataset.nav;
-    const on=n===v||(n==="guides"&&["guides","gta","poe"].includes(v))||(n==="guides-all"&&v==="guides");
+    const on=n===v||(n==="guides"&&["guides","gta","poe"].includes(v))||(n==="guides-all"&&["guides","gta","poe"].includes(v));
     if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   closeMenu();
   const T={home:["Hub","Solo's Hub"],radar:["Release Radar","Release Radar"],anime:["Anime Radar","Anime Radar"],guides:["Gaming Guides","Gaming Guides"],gta:["Gaming Guides","GTA VI · Gaming Guides"],poe:["Gaming Guides","Path of Exile 2 · Gaming Guides"]}[v]||["Hub","Solo's Hub"];

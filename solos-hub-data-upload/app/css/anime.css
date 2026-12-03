@@ -127,3 +127,23 @@ body.adlg-open{overflow:hidden}
 .ac-art .ac-kind{max-width:calc(100% - 52px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ac-q.q-hide{font-size:15px;opacity:.85}.ac-q.q-hide:hover{background:#ff5a5a;border-color:#ff5a5a;color:#fff;opacity:1}
 .ac-q.q-back{font-size:17px;background:var(--accent);border-color:var(--accent);color:#000}
+/* add / edit your own anime */
+#an-add{z-index:95}
+.aform{display:flex;flex-direction:column;gap:12px;width:min(560px,100%)}
+.aform h2{margin:0 0 4px;font:800 22px var(--body)}
+.aform label{display:flex;flex-direction:column;gap:5px;font:700 12.5px var(--body);color:var(--muted,#a0a0a8);letter-spacing:.02em}
+.aform input:not([type=checkbox]):not([type=radio]),.aform select,.aform textarea{font:500 15px var(--body);color:var(--fg,#fff);background:var(--surface-2,#1f2026);border:1px solid var(--line,#2c2d33);border-radius:6px;padding:10px 12px;width:100%}
+.aform input:focus,.aform select:focus,.aform textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+.aform input[type=file]{padding:8px}
+.aform .af2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.aform .af2{grid-template-columns:1fr}}
+.aform fieldset{border:0;margin:0;padding:0}
+.aform legend{font:700 12.5px var(--body);color:var(--muted,#a0a0a8);margin-bottom:6px}
+.aform .achips{flex-wrap:wrap}
+.agc{cursor:pointer}
+.agc input{position:absolute;opacity:0;pointer-events:none}
+.agc span{display:inline-block;padding:7px 12px;border-radius:4px;border:1px solid var(--line,#2c2d33);background:var(--surface,#141519);color:var(--fg,#fff);font:700 13px var(--body)}
+.agc input:checked+span{background:var(--accent);border-color:var(--accent);color:#000}
+.agc input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.aform .ad-act{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.abtn[disabled]{opacity:.6;cursor:wait}
