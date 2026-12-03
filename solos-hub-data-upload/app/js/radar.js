@@ -66,12 +66,34 @@ function fmtShort(d,withYear){return MON3[d.getMonth()]+" "+d.getDate()+(withYea
 
 function passes(g,today,skip){
   return (skip==="genre"||filter==="all"||g.cat===filter)&&(skip==="plat"||plat==="all"||PLATS[plat].re.test(g.platforms||""))&&!(hideGacha&&(g.tags||[]).includes("gacha"))&&(!onlyLiked||rateOf(g)===3)&&(skip==="when"||whenOk(g,today))}
+/* phones: three drop-downs + two small switches instead of four rows of chips */
+function compactChips(box,today,count){
+  const row=el("div","fselrow");box.append(row);
+  const sel=(label,cur,opts,set)=>{const l=el("label","fsel"+(cur!=="all"?" on":""));l.append(el("span",null,label));const s=document.createElement("select");s.setAttribute("aria-label",label);
+    opts.forEach(([k,t,n])=>{const o=document.createElement("option");o.value=k;o.textContent=t+(n!==""&&n!=null?" ("+n+")":"");if(k===cur)o.selected=true;s.append(o)});
+    s.onchange=()=>{set(s.value);render()};l.append(s);row.append(l)};
+  const setP=k=>{plat=k;try{localStorage.setItem("rr_plat",k)}catch(e){}};
+  sel("Platform",plat,[["all","All",count("plat",()=>true)]].concat(Object.entries(PLATS).map(([k,c])=>[k,c.label,count("plat",g=>c.re.test(g.platforms||""))])),setP);
+  const yr=today.getFullYear();WHENS.y0=String(yr);WHENS.y1=String(yr+1);
+  const setW=k=>{when=k;try{localStorage.setItem("rr_when",k)}catch(e){}};
+  const keep=when;const wo=Object.keys(WHENS).map(k=>{when=k;const n=count("",()=>true);when=keep;return [k,k==="all"?"All dates":WHENS[k],n]});
+  sel("Release",when,wo,setW);
+  const setG=k=>{filter=k;try{localStorage.setItem("rr_filter",k)}catch(e){}};
+  sel("Genre",filter,[["all","All",count("genre",()=>true)]].concat(Object.entries(CATS).map(([k,c])=>[k,c.label,count("genre",g=>g.cat===k)])),setG);
+  const r2=el("div","ftogrow");box.append(r2);
+  const tog=(label,on,fn)=>{const b=el("button","ftog");b.type="button";b.setAttribute("aria-pressed",String(on));b.textContent=(on?"✓ ":"")+label;b.onclick=fn;r2.append(b)};
+  tog("Hide gacha",hideGacha,()=>{hideGacha=!hideGacha;try{localStorage.setItem("rr_gacha",hideGacha?"1":"0")}catch(e){};render()});
+  tog("Only loved",onlyLiked,()=>{onlyLiked=!onlyLiked;try{localStorage.setItem("rr_liked",onlyLiked?"1":"0")}catch(e){};render()});
+  const active=(plat!=="all")+(filter!=="all")+(when!=="all")+hideGacha+onlyLiked;
+  if(active){const rs=el("button","ftog reset","Reset ("+active+")");rs.type="button";rs.onclick=()=>{plat="all";filter="all";when="all";hideGacha=false;onlyLiked=false;try{["rr_plat","rr_filter","rr_when","rr_gacha","rr_liked"].forEach(k=>localStorage.removeItem(k))}catch(e){};render()};r2.append(rs)}}
+if(window.matchMedia){const mq=matchMedia("(max-width:760px)");const re=()=>{try{chips()}catch(e){}};mq.addEventListener?mq.addEventListener("change",re):mq.addListener(re)}
 function chips(){
   const box=document.getElementById("chips"); box.textContent="";
   const today=new Date();today.setHours(0,0,0,0);
   const vis=games.filter(g=>!g.hidden);
   const live=(g,today)=>!(g.status==="released"||(g.date&&parse(g.date)<today))||!g.date||(today-parse(g.date))/864e5<=30;
   const count=(dim,test)=>loaded?vis.filter(g=>live(g,today)&&passes(g,today,dim)&&test(g)).length:"";
+  if(window.matchMedia&&matchMedia("(max-width:760px)").matches){compactChips(box,today,count);return}
   const mkRow=(label)=>{const r=el("div","chiprow");r.append(el("span","chiplbl",label));box.append(r);return r};
   const add=(row,cur,key,label,icon,set,n,col)=>{const b=el("button","chip");b.type="button";b.setAttribute("aria-pressed",String(cur===key));
     const ic=ico(icon);if(col)ic.style.setProperty("--pc",col),ic.classList.add("tint");b.append(ic,el("span","lbl",label));if(n!==""&&n!=null)b.append(el("span","n",String(n)));

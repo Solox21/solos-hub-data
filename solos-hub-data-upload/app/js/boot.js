@@ -107,7 +107,7 @@ getJSON("data/sync.json",3000).then(j=>{if(j&&j.apk)lsSet("hub_apk",String(j.apk
 /* ---- app updates: new looks/features come from GitHub too, so the APK only has to be installed once ----
    Files are downloaded completely first, then used from the next start on (served by the service worker). */
 
-const APP_V_KEY="hub_app_v",BUNDLED_APP_V=12;
+const APP_V_KEY="hub_app_v",BUNDLED_APP_V=14;
 async function checkAppUpdate(){
   if(!("caches" in window))return false;
   let cur=+(lsGet(APP_V_KEY)||BUNDLED_APP_V);

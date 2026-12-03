@@ -151,3 +151,14 @@ body.adlg-open{overflow:hidden}
 
 /* top pick: show the poster on phones too */
 @media (max-width:760px){.ahero{grid-template-columns:minmax(0,1fr) 104px;gap:14px;align-items:start}.ahero .ac-art{display:flex;width:104px}.ahero .ac-art b{font-size:13px}}
+
+/* phones: compact filter drop-downs */
+.aselrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.asel{position:relative;display:flex;flex-direction:column;gap:1px;padding:6px 26px 6px 10px;border-radius:6px;background:#141519;border:1px solid #2c2d33;min-width:0}
+.asel.on{border-color:var(--accent)}
+.asel span{font:800 10px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.asel select{all:unset;cursor:pointer;font:700 13.5px var(--body);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.asel select option{color:#000}
+.asel::after{content:"▾";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:13px;pointer-events:none}
+.asel:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+@media (max-width:760px){#an-tools{gap:6px}#an-tools .abtn.sm{padding:6px 11px;font-size:11.5px}#an-tools .aq{min-height:36px;padding:6px 10px}}
