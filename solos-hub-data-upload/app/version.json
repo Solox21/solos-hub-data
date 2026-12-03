@@ -1,0 +1,16 @@
+{
+ "v": 1,
+ "files": [
+  "index.html",
+  "manifest.webmanifest",
+  "js/anime.js",
+  "js/guides.js",
+  "js/hub.js",
+  "js/radar.js",
+  "js/standalone.js",
+  "css/anime.css",
+  "css/guides.css",
+  "css/hub.css",
+  "css/radar.css"
+ ]
+}
