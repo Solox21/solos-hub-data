@@ -33,5 +33,14 @@ Do NOT send any Slack message, email or other message. Never change the artifact
 6b. Home news for the artifact: if `solos-hub-data-upload/hub-data.json` has db.meta.news, write it into the artifact with
    ArtifactData action "set", collection "meta", doc_id "news", data = that object (use file_path with a JSON file holding it;
    if the doc already exists, "get" it first and pass its version as if_version).
-7. `git add -A`, commit "App sync <date>" and push to main. If the push is rejected, `git pull --rebase` and push again.
+7. `git add -A`, commit "App sync <date>" and push: `git push origin HEAD:main`.
+   NEVER use a plain `git pull --rebase`: hub-data.json is one single line, so it always conflicts with the
+   GitHub workflows (Games / Anime episodes) that also write it. If the push is rejected, repeat up to 5 times:
+   a) `git fetch origin main && git rebase -X theirs origin/main` (other files merge normally)
+   b) `git checkout origin/main -- solos-hub-data-upload/hub-data.json` (take GitHub's newest data)
+   c) run step 5's command again (`python3 solos-hub-data-upload/tools/sync_from_artifact.py /tmp/export`);
+      it merges the artifact export into that newest file and keeps GitHub's games/episodes
+   d) `git add -A && git commit --amend --no-edit` and `git push origin HEAD:main`; wait 10 s before the next try.
+   If the rebase stops with an error, run `git rebase --abort`, then `git reset --hard origin/main`, redo steps 3, 5 and 6
+   (re-copy the files), commit and push. After 5 failed tries reply "SYNC FAILED: push rejected".
 8. Reply with one short line: number of games / anime / guides synced, images added, appkit version.
