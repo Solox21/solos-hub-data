@@ -173,7 +173,7 @@ let hrT=null;function homeRefresh(){if(!window.HUB||HUB.view!=="home")return;cle
 function toastA(m){if(typeof toast==="function")toast(m);else console.log(m)}
 
 /* ---------- state ---------- */
-const S={sea:"all",g:"all",q:"",only:"all",open:"",sel:null};
+const S={sea:"all",g:"all",q:"",only:"all",open:"",sel:null,page:null};
 try{const x=JSON.parse(localStorage.getItem("hub_anime_ui")||"null");if(x){S.sea=x.sea||"all";S.g=x.g||"all"}}catch(e){}
 const saveUi=()=>{try{localStorage.setItem("hub_anime_ui",JSON.stringify({sea:S.sea,g:S.g}))}catch(e){}};
 
@@ -205,8 +205,35 @@ function card(a){const on=!!P.list[a.id];const pick=S.sel&&S.sel[a.id];const w=W
   return '<div class="acw"><button type="button" class="acard'+(S.sel?' selmode':'')+(pick?' picked':'')+'" data-an="'+a.id+'" aria-label="'+hx(a.title)+'"'+(S.sel?' aria-pressed="'+!!pick+'"':'')+'>'+(S.sel?'<span class="ac-pick" aria-hidden="true">'+(pick?'✓':'')+'</span>':'')+cover(a)+(fresh&&!S.sel?'<span class="ac-flag">NEW EP</span>':'')+'<span class="ac-t">'+(on?'<i class="ac-hrt" aria-label="In my list">♥</i> ':'')+hx(a.title)+'</span><span class="ac-m">'+meta+'</span></button>'+(w&&!S.sel?'<div class="ac-epc"><button type="button" data-aepq="'+a.id+'" data-d="-1" aria-label="One episode back">−</button><select data-aeps="'+a.id+'" aria-label="Episode you watched up to: '+hx(a.title)+'">'+epOptions(a,true)+'</select><button type="button" data-aepq="'+a.id+'" data-d="1" aria-label="Next episode">+</button></div>':'')+(S.sel?'':qbtns(a))+'</div>'}
 function row(title,list,sub){if(!list.length)return"";return '<section class="arow"><h2>'+hx(title)+(sub?'<small>'+hx(sub)+'</small>':'')+'</h2><div class="arail">'+list.map(card).join("")+'</div></section>'}
 
+/* ---------- list pages (own page per list, with back) ---------- */
+const PG={watch:{t:"Watching now",i:"▶",sub:"Shows you're watching right now",e:'You\'re not watching anything yet. Open an anime and tap <b>▶ I\'m watching this</b>.'},
+  later:{t:"Will watch",i:"🕒",sub:"Saved for later",e:"Nothing saved for later yet. Tap the clock on any poster."},
+  list:{t:"My list",i:"♥",sub:"Your favourites",e:"Your list is empty. Tap ♡ on any anime to add it."},
+  done:{t:"Watched",i:"✓",sub:"Shows you finished",e:'Nothing marked as watched yet. Open a show and tap <b>✓ Finished</b>.'}};
+function inPage(k,a){return P.rate[a.id]!==-1&&(k==="watch"?W(a.id):k==="later"?LA(a.id):k==="done"?D(a.id)&&!W(a.id):!!P.list[a.id])}
+function pageList(k){const v=L.filter(a=>inPage(k,a));const t=o=>String(o||"");
+  if(k==="watch")return v.sort((a,b)=>t(P.wat[b.id]).localeCompare(t(P.wat[a.id])));
+  if(k==="later")return v.sort((a,b)=>t(P.later[b.id]).localeCompare(t(P.later[a.id])));
+  if(k==="done")return v.sort((a,b)=>t(P.done[b.id]).localeCompare(t(P.done[a.id])));
+  return v.sort((a,b)=>a.date.localeCompare(b.date))}
+function pageTiles(){return '<nav class="apg-tiles" aria-label="My anime lists">'+Object.keys(PG).map(k=>{const n=pageList(k).length;
+  return '<button type="button" class="apg-tile t-'+k+'" data-apage="'+k+'"><i aria-hidden="true">'+PG[k].i+'</i><b>'+PG[k].t+'</b><span>'+n+' show'+(n===1?'':'s')+'</span></button>'}).join("")+'</nav>'}
+function renderPage(){const k=S.page,pg=PG[k],v=pageList(k);$("an-tools").innerHTML="";
+  $("an-body").innerHTML='<div class="apg"><button type="button" class="apg-back" data-aback>‹ Anime Radar</button>'
+   +'<header class="apg-head t-'+k+'"><i aria-hidden="true">'+pg.i+'</i><div><h2>'+pg.t+'</h2><p>'+v.length+' show'+(v.length===1?'':'s')+' · '+pg.sub+'</p></div></header>'
+   +(v.length?'<div class="agrid apg-grid">'+v.map(card).join("")+'</div>':'<div class="aempty">'+pg.e+'</div>')+'</div>'}
+function openPage(k){if(!PG[k])return;const was=S.page;S.page=k;S.sel=null;
+  try{if(!was)history.pushState({ap:k},"",location.hash||"#anime");else history.replaceState({ap:k},"",location.hash||"#anime")}catch(e){}
+  render();window.scrollTo(0,0)}
+function closePage(){if(!S.page)return;S.page=null;render();window.scrollTo(0,0)}
+window.addEventListener("popstate",()=>{if(S.page&&!(history.state&&history.state.ap)){S.page=null;render();window.scrollTo(0,0)}});
+document.addEventListener("click",e=>{if(S.page&&e.target.closest("[data-go]"))S.page=null},true);
+
 /* ---------- render ---------- */
-function render(){subPrefs();subPosters();subInfo();subCustom();subMeta();showUpd();const v=visible();
+function render(){subPrefs();subPosters();subInfo();subCustom();subMeta();showUpd();
+  if(["watch","later","done","list"].includes(S.only))S.only="all";
+  if(S.page){renderPage();return}
+  const v=visible();
   const tools=$("an-tools");
   /* phones: compact drop-downs instead of three rows of chips */
   const compact=window.matchMedia&&matchMedia("(max-width:760px)").matches;
@@ -214,10 +241,10 @@ function render(){subPrefs();subPosters();subInfo();subCustom();subMeta();showUp
     :'<div class="achips">'+opts.map(o=>'<button type="button" data-af="'+k+'" data-v="'+o[0]+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>').join("")+'</div>';
   tools.innerHTML=(compact?'<div class="aselrow">':'')+chip("sea",S.sea,[["all","All"],["now","Airing now"],["w27","Winter 2027"],["s27","Spring 2027"],["su27","Summer 2027"]],"Season")
    +chip("g",S.g,[["all","All genres"],["isekai","Isekai"],["action","Action"],["fantasy","Fantasy"],["comedy","Comedy"],["dark","Dark fantasy"],["donghua","Donghua"]],"Genre")
-   +chip("only",S.only,[["all","Everything"],["watch","▶ Watching now"+(Object.keys(P.watch).length?" ("+Object.keys(P.watch).length+")":"")],["later","🕒 Will watch"+(Object.keys(P.later).length?" ("+Object.keys(P.later).length+")":"")],["done","✓ Watched"+(Object.keys(P.done).length?" ("+Object.keys(P.done).length+")":"")],["lib","My shows' new seasons"],["list","♥ My list"],["hidden","✕ Removed"+(Object.keys(P.rate).filter(k=>P.rate[k]===-1).length?" ("+Object.keys(P.rate).filter(k=>P.rate[k]===-1).length+")":"")]],"Show")+(compact?'</div>':'')
+   +chip("only",S.only,[["all","Everything"],["lib","My shows' new seasons"],["hidden","✕ Removed"+(Object.keys(P.rate).filter(k=>P.rate[k]===-1).length?" ("+Object.keys(P.rate).filter(k=>P.rate[k]===-1).length+")":"")]],"Show")+(compact?'</div>':'')
    +'<button type="button" class="abtn sm" data-aadd>'+(compact?'+ Add':'+ Add anime')+'</button>'+'<button type="button" class="abtn sm'+(S.sel?' on':'')+'" data-asel>'+(S.sel?'✕ Cancel':(compact?'☑ Select':'☑ Select shows to watch'))+'</button><button type="button" class="abtn sm" data-abulk>📷 Upload posters</button><span id="an-bulk" class="abulk" role="status"></span>'+'<input class="aq" id="an-q" type="search" placeholder="Search anime, studio, genre…" value="'+hx(S.q)+'" aria-label="Search anime">';
   const body=$("an-body");
-  if(!v.length){body.innerHTML='<div class="aempty">'+(S.only==="hidden"?'Nothing removed. Tap ✕ on a poster to remove a show you don\'t watch.':S.only==="later"?'Nothing saved for later yet. Tap the clock on any poster.':S.only==="done"?'Nothing marked as watched yet. Open a show and tap <b>✓ Finished</b>.':S.only==="watch"?'You\'re not watching anything yet. Open an anime and tap <b>▶ I\'m watching this</b>.':'Nothing matches — try another filter.')+'</div>';return}
+  if(!v.length){body.innerHTML=pageTiles()+'<div class="aempty">'+(S.only==="hidden"?'Nothing removed. Tap ✕ on a poster to remove a show you don\'t watch.':S.only==="later"?'Nothing saved for later yet. Tap the clock on any poster.':S.only==="done"?'Nothing marked as watched yet. Open a show and tap <b>✓ Finished</b>.':S.only==="watch"?'You\'re not watching anything yet. Open an anime and tap <b>▶ I\'m watching this</b>.':'Nothing matches — try another filter.')+'</div>';return}
   const top=v.slice().sort((a,b)=>score(b)-score(a))[0];
   const hero='<div class="ahero" style="--c1:'+PAL[hash(top.id)%PAL.length][0]+'"><div class="ah-txt"><span class="ah-tag">Top pick for you · '+score(top)+'% match</span><h2>'+hx(top.title)+'</h2><p>'+hx(top.premise)+'</p><p class="ah-meta">'+hx(SEAS[top.sea])+' · '+hx(fmt(top.date))+' · '+hx(top.kind)+(top.stream?' · '+hx(top.stream):'')+'</p><div class="ah-act"><button type="button" class="abtn pri" data-an="'+top.id+'">▶ Details</button><button type="button" class="abtn" data-alist="'+top.id+'">'+(P.list[top.id]?'♥ In my list':'♡ Add to my list')+'</button></div></div>'+cover(top)+'</div>';
   let rows="";
@@ -230,7 +257,7 @@ function render(){subPrefs();subPosters();subInfo();subCustom();subMeta();showUp
   else rows='<section class="arow"><h2>'+v.length+' anime</h2><div class="agrid">'+v.sort((a,b)=>a.date.localeCompare(b.date)).map(card).join("")+'</div></section>';
   const n=S.sel?Object.keys(S.sel).length:0;
   const selbar=S.sel?'<div class="aselbar" role="status"><b>'+n+' selected</b><span>Tap the shows you\'re watching</span><button type="button" class="abtn pri" data-aselgo'+(n?'':' disabled')+'>▶ Add to Watching now</button><button type="button" class="abtn" data-asel>Cancel</button></div>':'';
-  body.innerHTML=selbar+(S.sel?'':hero)+rows+'<p class="afoot">Lists from LiveChart and anime.digital season charts (Dec 2026). Picked for isekai, shonen action & fantasy. 👎 hides a show. Posters from TMDB; add or replace any with 📷.</p><p class="afoot tmdb">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>'}
+  body.innerHTML=selbar+(S.sel?'':pageTiles()+hero)+rows+'<p class="afoot">Lists from LiveChart and anime.digital season charts (Dec 2026). Picked for isekai, shonen action & fantasy. 👎 hides a show. Posters from TMDB; add or replace any with 📷.</p><p class="afoot tmdb">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>'}
 function detail(id){const a=L.find(x=>x.id===id);if(!a)return;subInfo();subPosters();let d=$("an-dlg");
   if(!d){d=document.createElement("div");d.id="an-dlg";d.className="adlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.onclick=e=>{if(e.target===d)close()};document.body.append(d)}
   const r=P.rate[a.id]||0;
@@ -249,6 +276,8 @@ function epBlock(a){const e=epInfo(a.id);const w=W(a.id);let h='<div class="ad-e
 function keepRender(){const y=window.scrollY,rails=[...document.querySelectorAll(".arail")].map(r=>r.scrollLeft);render();window.scrollTo(0,y);document.querySelectorAll(".arail").forEach((r,i)=>{r.scrollLeft=rails[i]||0})}
 function close(){const d=$("an-dlg");if(d)d.hidden=true;S.open="";document.body.classList.remove("adlg-open")}
 document.addEventListener("click",e=>{
+  const pgb=e.target.closest("[data-apage]");if(pgb){openPage(pgb.dataset.apage);return}
+  if(e.target.closest("[data-aback]")){if(history.state&&history.state.ap)history.back();else closePage();return}
   if(e.target.closest("[data-abulk]")){bulkPosters();return}
   if(e.target.closest("[data-aadd]")){addForm(null);return}
   const ed=e.target.closest("[data-aedit]");if(ed){addForm(ed.dataset.aedit);return}
@@ -256,8 +285,7 @@ document.addEventListener("click",e=>{
   const f=e.target.closest("[data-af]");if(f){S[f.dataset.af]=f.dataset.v;saveUi();render();return}
   const wa=e.target.closest("[data-awatch]");if(wa){const id=wa.dataset.awatch,t=(L.find(x=>x.id===id)||{}).title||"";
     if(W(id)){delete P.watch[id];delete P.wat[id];savePrefs();detail(id);render();toastA("Removed from Watching now");return}
-    P.watch[id]=0;P.wat[id]=new Date().toISOString();delete P.later[id];savePrefs();close();S.only="watch";S.sea="all";S.g="all";S.q="";saveUi();render();
-    const h=document.getElementById("v-anime");if(h)h.scrollIntoView({block:"start"});toastA("▶ "+t+" added to Watching now");return}
+    P.watch[id]=0;P.wat[id]=new Date().toISOString();delete P.later[id];savePrefs();close();openPage("watch");toastA("▶ "+t+" added to Watching now");return}
   const dn=e.target.closest("[data-adone]");if(dn){const id=dn.dataset.adone,t=(L.find(x=>x.id===id)||{}).title||"";P.done[id]=new Date().toISOString();delete P.watch[id];delete P.wat[id];savePrefs();close();keepRender();toastA("✓ "+t+" moved to Watched");return}
   const ud=e.target.closest("[data-aundone]");if(ud){const id=ud.dataset.aundone;delete P.done[id];P.watch[id]=0;P.wat[id]=new Date().toISOString();savePrefs();detail(id);keepRender();toastA("Back in Watching now");return}
   const eq=e.target.closest("[data-aepq]");if(eq){const id=eq.dataset.aepq;if(W(id)){P.watch[id]=Math.max(0,epOf(id)+(+eq.dataset.d));P.wat[id]=new Date().toISOString();savePrefs();keepRender();toastA("Episode "+epOf(id)+" saved")}return}
@@ -277,7 +305,7 @@ document.addEventListener("click",e=>{
   const li=e.target.closest("[data-alist]");if(li){const id=li.dataset.alist;if(P.list[id])delete P.list[id];else P.list[id]=true;savePrefs();if(S.open)detail(S.open);render();return}
   const rt=e.target.closest("[data-arate]");if(rt){const id=rt.dataset.arate,v=+rt.dataset.r;if(P.rate[id]===v)delete P.rate[id];else P.rate[id]=v;savePrefs();if(v===-1&&P.rate[id]===-1)close();else detail(id);render();return}
   if(e.target.closest("[data-asel]")){S.sel=S.sel?null:{};render();return}
-  if(e.target.closest("[data-aselgo]")){const ids=Object.keys(S.sel||{});if(!ids.length)return;const now=new Date().toISOString();ids.forEach(id=>{if(!W(id)){P.watch[id]=0;P.wat[id]=now}});savePrefs();S.sel=null;S.only="watch";render();toastA(ids.length+" show"+(ids.length===1?"":"s")+" added to Watching now");return}
+  if(e.target.closest("[data-aselgo]")){const ids=Object.keys(S.sel||{});if(!ids.length)return;const now=new Date().toISOString();ids.forEach(id=>{if(!W(id)){P.watch[id]=0;P.wat[id]=now}});savePrefs();S.sel=null;openPage("watch");toastA(ids.length+" show"+(ids.length===1?"":"s")+" added to Watching now");return}
   const c=e.target.closest("[data-an]");if(c&&c.closest("#v-anime")){if(S.sel&&c.classList.contains("acard")){const id=c.dataset.an;if(S.sel[id])delete S.sel[id];else S.sel[id]=true;const y=window.scrollY,rails=[...document.querySelectorAll(".arail")].map(r=>r.scrollLeft);render();window.scrollTo(0,y);document.querySelectorAll(".arail").forEach((r,i)=>{r.scrollLeft=rails[i]||0});return}detail(c.dataset.an);return}
 });
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;const ad=$("an-add");if(ad&&!ad.hidden){ad.hidden=true;return}if(S.open)close()});
@@ -292,5 +320,5 @@ function soon(days){const t=TODAY(),lim=new Date(Date.now()+days*864e5).toISOStr
   return L.filter(a=>P.rate[a.id]!==-1&&startDay(a)>t&&startDay(a)<=lim).sort((a,b)=>startDay(a).localeCompare(startDay(b))||score(b)-score(a))}
 function pic(id){return POST[id]||(INFO[id]&&/^https:\/\/image\.tmdb\.org\//.test(INFO[id].poster||"")?INFO[id].poster:"")}
 function open(id){if(window.HUB)HUB.go("anime");setTimeout(()=>detail(id),50)}
-return {render,list:L,prep,soon,pic,open,startDay,mine:id=>W(id)||LA(id)||!!P.list[id]};
+return {render,openPage,list:L,prep,soon,pic,open,startDay,mine:id=>W(id)||LA(id)||!!P.list[id]};
 })();
