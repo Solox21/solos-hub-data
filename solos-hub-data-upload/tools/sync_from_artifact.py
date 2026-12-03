@@ -21,7 +21,8 @@ for k, x in oi.items():
         for f in EP:
             if f in x: ni[k][f] = x[f]
 om = old["db"].get("meta", {})
-if "anime" in om: new["db"].setdefault("meta", {})["anime"] = om["anime"]   # keep "episodes updated" time
+for k in ("anime", "news"):   # keep "episodes updated" time and the Home news
+    if k in om: new["db"].setdefault("meta", {})[k] = om[k]
 bm = dict(old.get("blobmap") or {}); bm.update(new.get("blobmap") or {}); new["blobmap"] = bm
 new["at"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 json.dump(new, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

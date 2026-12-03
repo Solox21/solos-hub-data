@@ -50,3 +50,6 @@ if changed:
     data["db"].setdefault("meta", {})["anime"] = {"updated": data["at"]}
     json.dump(data, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("changed:", changed)
+# also refresh the Home page news (gaming + anime)
+import subprocess
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "news.py")])

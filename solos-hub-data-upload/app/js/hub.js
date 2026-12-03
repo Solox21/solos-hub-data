@@ -19,7 +19,7 @@ function go(v,opts){opts=opts||{};v=LEGACY[v]||v;if(!VIEWS[v])v="home";
   const lg=$("logo");if(lg)lg.innerHTML="Solo's <span>"+T[0]+"</span>";document.title=T[1];
   if(v==="gta"||v==="poe"){if(opts.tab)G.setTab(v,opts.tab);else G.render(v)}
   if(v==="guides"){G.status("gta6");G.status("poe2")}
-  if(v==="home")renderHome();
+  if(v==="home"){renderHome();renderFeed()}
   if(v==="radar")radarStatus();
   if(v==="anime"&&typeof ANIME!=="undefined")ANIME.render();
   try{localStorage.setItem("hub_view",v)}catch(e){}
@@ -74,6 +74,21 @@ function renderHome(){
   bar.append(el("b",null,n+" / "+t),el("span",null," cheats unlocked"),fill);hc.append(bar);
   hc.append(el("p","hnote",n?"Tick more on the Cheats tab as you unlock them.":"Cheats open after you finish the story. Tick them on the Cheats tab as you unlock them."))}
 
+/* ---------- Home news feed (doc meta/news: gaming + anime) ---------- */
+let NEWS=null,feedKind="gaming";try{feedKind=localStorage.getItem("hub_feed")||"gaming"}catch(e){}
+function ago(iso){const m=Math.round((Date.now()-Date.parse(iso))/6e4);if(!(m>=0))return"";if(m<60)return m+" min ago";const h=Math.round(m/60);if(h<24)return h+" h ago";const d=Math.round(h/24);return d+(d===1?" day ago":" days ago")}
+function renderFeed(){const c=$("h-feedc");if(!c)return;const has=NEWS&&((NEWS.gaming||[]).length||(NEWS.anime||[]).length);c.hidden=!has;if(!has)return;
+  c.querySelectorAll("[data-hf]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.hf===feedKind)));
+  const box=$("h-feed");box.textContent="";const list=(NEWS[feedKind]||[]).slice(0,8);
+  if(!list.length)box.append(el("div","hnone","No "+feedKind+" news right now."));
+  list.forEach(it=>{const a=el("a","hfi");a.href=it.url;a.target="_blank";a.rel="noopener";
+    const th=el("span","hfimg");if(it.img&&/^https:\/\//.test(it.img)){const im=el("img");im.src=it.img;im.alt="";im.loading="lazy";im.onerror=()=>im.remove();th.append(im)}
+    const tx=el("span","htx");tx.append(el("b",null,it.title),el("span",null,[it.src,ago(it.at)].filter(Boolean).join(" · ")));
+    a.append(th,tx);if(it.mine)a.append(el("span","hfm","★ Your list"));box.append(a)});
+  const u=$("h-feedu");if(u)u.textContent=NEWS.updated?"Updated "+ago(NEWS.updated):""}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-hf]");if(!b)return;feedKind=b.dataset.hf;try{localStorage.setItem("hub_feed",feedKind)}catch(x){}renderFeed()});
+function setNews(n){NEWS=n;renderFeed()}
+
 /* ---------- Release Radar refresh ---------- */
 function radarStatus(){let box=$("st-radar");
   if(!box){box=document.createElement("div");box.id="st-radar";box.className="gst rst";document.querySelector("#v-radar .tools").prepend(box)}
@@ -90,7 +105,7 @@ async function refreshRadar(){
     toast("Refreshing the radar — new dates, news and games show up in a few minutes.")}
   catch(e){toast("Couldn't start the refresh. Try again in a moment.")}}
 
-H.go=go;H.renderHome=renderHome;H.radarStatus=radarStatus;
+H.go=go;H.renderHome=renderHome;H.setNews=setNews;H.radarStatus=radarStatus;
 return H;
 })();
 window.HUB=HUB;
@@ -110,6 +125,7 @@ window.HUB=HUB;
   /* database snapshots are read-only: work on copies so ticks, pins and edits can change them */
   const C=x=>x==null?x:JSON.parse(JSON.stringify(x));
   db.collection("games").onSnapshot(snap=>{clearTimeout(timer);games=snap.docs.filter(d=>d.exists).map(d=>({id:d.id,...C(d.data())}));loaded=true;render();renderBrief();homeIfOpen()},()=>{clearTimeout(timer);document.getElementById("meta").textContent="Couldn't load the watchlist. Reload to try again."});
+  db.doc("meta/news").onSnapshot(s=>{HUB.setNews(s.exists?C(s.data()):null)},()=>{});
   db.doc("meta/report").onSnapshot(s=>{report=s.exists?C(s.data()):null;renderBrief();render();HUB.radarStatus();homeIfOpen()},()=>{});
   db.collection("guides").onSnapshot(snap=>{snap.docs.forEach(d=>{if(d.exists)G.apply(d.id,C(d.data()))});homeIfOpen()},()=>{});
   db.collection("imports").onSnapshot(snap=>{G.setImports(snap.docs.filter(d=>d.exists).map(d=>({id:d.id,...C(d.data())})));homeIfOpen()},()=>{});

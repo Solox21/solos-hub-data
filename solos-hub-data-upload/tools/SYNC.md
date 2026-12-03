@@ -3,7 +3,7 @@
 Goal: copy the current data of the Claude artifact "Solo's Gaming Hub"
 (https://claude.ai/artifact/DrrFNp8HWa2iL7ALpp6F6j) into this repository, so Solo's Android app
 (which reads `solos-hub-data-upload/hub-data.json` from GitHub) has the same games, anime and guides.
-Do NOT send any Slack message, email or other message. Never change the artifact itself (read only).
+Do NOT send any Slack message, email or other message. Never change the artifact itself (read only) — the only allowed write is the Home news doc in step 6b.
 
 1. Get today's date: `TZ=Europe/Zurich date`.
 2. Load tools: ToolSearch `select:ArtifactData,Artifact`.
@@ -26,5 +26,8 @@ Do NOT send any Slack message, email or other message. Never change the artifact
 6. For each id in MISSING (max 70 per run): read it with the Artifact tool, action "read",
    url above, path "<id>" (one call per id). It saves an image file; copy it to
    `solos-hub-data-upload/img/<id>.jpg` (keep .png if it is a png). Then run step 5 again once.
+6b. Home news for the artifact: if `solos-hub-data-upload/hub-data.json` has db.meta.news, write it into the artifact with
+   ArtifactData action "set", collection "meta", doc_id "news", data = that object (use file_path with a JSON file holding it;
+   if the doc already exists, "get" it first and pass its version as if_version).
 7. `git add -A`, commit "App sync <date>" and push to main. If the push is rejected, `git pull --rebase` and push again.
 8. Reply with one short line: number of games / anime / guides synced, images added, appkit version.
