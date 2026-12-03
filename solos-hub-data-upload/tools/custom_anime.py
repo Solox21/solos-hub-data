@@ -46,5 +46,6 @@ for a in custom:
 if changed:
     import datetime
     data["at"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    data["db"].setdefault("meta", {})["anime"] = {"updated": data["at"]}
     json.dump(data, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("custom anime updated:", changed)

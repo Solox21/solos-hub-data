@@ -35,11 +35,17 @@ for g in db["games"].values():
     for b in g.get("buy") or []:
         a = re.search(r"store\.steampowered\.com/app/(\d+)", b.get("url", ""))
         if m and a: steam[m.group(1)] = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/%s/library_600x900.jpg" % a.group(1)
+import urllib.request
+def alive(u):
+    try:
+        return urllib.request.urlopen(urllib.request.Request(u, method="HEAD", headers={"User-Agent": "Mozilla/5.0"}), timeout=15).status == 200
+    except Exception:
+        return False
 for i in sorted(need):
-    if i in bm and (bm[i].startswith("http") or bm[i].startswith("img/")): out[i] = bm[i]
-    elif i in imgs: out[i] = RAW + "img/" + imgs[i]
-    elif i in steam: out[i] = steam[i]
-    else: missing.append(i)
+    if i in imgs: out[i] = RAW + "img/" + imgs[i]                      # real cover copied from the artifact
+    elif i in bm and bm[i].startswith("img/"): out[i] = bm[i]
+    elif i in bm and bm[i].startswith("http") and ("steamstatic" not in bm[i] or alive(bm[i])): out[i] = bm[i]
+    else: missing.append(i)                                            # download it from the artifact (SYNC.md step 5)
 data = {"app": "solos-hub", "v": 1, "at": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).replace(microsecond=0).isoformat() + "Z", "db": db, "blobmap": out}
 json.dump(data, open(os.path.join(repo, "hub-data.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 print("docs:", {c: len(v) for c, v in db.items()}, "blobs:", len(out))

@@ -21,13 +21,15 @@ for aid, x in info.items():
     if not eps: continue
     old = x.get("eps") or []
     lo = min(e[0] for e in old) if old else None
-    if lo is not None: eps = [e for e in eps if e[0] >= lo]  # keep the same part/window as before
+    mine = aid.startswith("my-")  # anime you added yourself: always the whole season
+    if mine: pass
+    elif lo is not None: eps = [e for e in eps if e[0] >= lo]  # keep the same part/window as before
     else:  # no episodes known yet: ignore an older season that already finished
         cut = (datetime.date.today() - datetime.timedelta(days=60)).isoformat()
         eps = [e for e in eps if not e[1] or e[1] >= cut]
     if not eps: continue
     aired = [e for e in eps if e[1] and e[1] <= today]
-    if len(eps) > 60:  # long donghua: keep a window around the latest episode
+    if len(eps) > (300 if mine else 60):  # long donghua: keep a window around the latest episode
         i = eps.index(aired[-1]) if aired else 0
         eps = eps[max(0, i - 45): i + 15]
     nxt = next((e for e in eps if e[1] and e[1] > today), None)
@@ -45,5 +47,6 @@ for aid, x in info.items():
         print(f"{aid}: last={new['lastEp'] and new['lastEp']['n']} next={new['nextEp'] and new['nextEp']['n']}")
 if changed:
     data["at"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    data["db"].setdefault("meta", {})["anime"] = {"updated": data["at"]}
     json.dump(data, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("changed:", changed)

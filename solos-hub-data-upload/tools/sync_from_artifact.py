@@ -20,6 +20,8 @@ for k, x in oi.items():
     if (x.get("epsAt") or "") >= (ni[k].get("epsAt") or ""):  # GitHub's episode data is newer
         for f in EP:
             if f in x: ni[k][f] = x[f]
+om = old["db"].get("meta", {})
+if "anime" in om: new["db"].setdefault("meta", {})["anime"] = om["anime"]   # keep "episodes updated" time
 bm = dict(old.get("blobmap") or {}); bm.update(new.get("blobmap") or {}); new["blobmap"] = bm
 new["at"] = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 json.dump(new, open(P, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

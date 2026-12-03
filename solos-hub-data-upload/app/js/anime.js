@@ -159,6 +159,14 @@ function addForm(id){if(!hasDB()){toastA("Not ready yet — try again in a secon
     catch(e){toastA("Couldn't save. Try again.");btn.disabled=false}};
   d.hidden=false;setTimeout(()=>{const t=f.querySelector("[name=title]");if(t)t.focus()},50)}
 
+/* when the episode data was last updated (doc meta/anime, written by the app's GitHub automation) */
+let AMETA=null,msub=false;
+function subMeta(){if(msub||!hasDB())return;msub=true;DB.doc("meta/anime").onSnapshot(d=>{AMETA=d.exists?JSON.parse(JSON.stringify(d.data()||{})):null;showUpd()},()=>{})}
+function showUpd(){const h=document.querySelector("#v-anime .an-head");if(!h)return;let s=h.querySelector(".an-upd");
+  const u=AMETA&&AMETA.updated?new Date(AMETA.updated):null;
+  if(!u||isNaN(u)){if(s)s.remove();return}
+  if(!s){s=document.createElement("span");s.className="an-upd";h.append(s)}
+  s.textContent="Episodes updated "+u.getDate()+" "+MON[u.getMonth()]+", "+String(u.getHours()).padStart(2,"0")+":"+String(u.getMinutes()).padStart(2,"0")}
 let INFO={},isub=false;
 function subInfo(){if(isub||!hasDB())return;isub=true;DB.collection("animeinfo").onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{if(d.exists)o[d.id]=d.data()||{}});INFO=o;if(window.HUB&&HUB.view==="anime")render();if(S.open)detail(S.open)},()=>{})}
 function toastA(m){if(typeof toast==="function")toast(m);else console.log(m)}
@@ -197,7 +205,7 @@ function card(a){const on=!!P.list[a.id];const pick=S.sel&&S.sel[a.id];const w=W
 function row(title,list,sub){if(!list.length)return"";return '<section class="arow"><h2>'+hx(title)+(sub?'<small>'+hx(sub)+'</small>':'')+'</h2><div class="arail">'+list.map(card).join("")+'</div></section>'}
 
 /* ---------- render ---------- */
-function render(){subPrefs();subPosters();subInfo();subCustom();const v=visible();
+function render(){subPrefs();subPosters();subInfo();subCustom();subMeta();showUpd();const v=visible();
   const tools=$("an-tools");
   const chip=(k,cur,opts)=>'<div class="achips">'+opts.map(o=>'<button type="button" data-af="'+k+'" data-v="'+o[0]+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>').join("")+'</div>';
   tools.innerHTML=chip("sea",S.sea,[["all","All"],["now","Airing now"],["w27","Winter 2027"],["s27","Spring 2027"],["su27","Summer 2027"]])
