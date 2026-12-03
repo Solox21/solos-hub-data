@@ -14,18 +14,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Update anime
+      - name: Update and save
+        # hub-data.json is one line, so "git pull --rebase" always conflicts.
+        # Instead: on push failure, reset to the newest remote state, run the update again, retry.
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
         run: |
-          T=solos-hub-data-upload/tools; [ -d tools ] && T=tools
-          python3 $T/custom_anime.py
-          python3 $T/anime_eps.py
-      - name: Save
-        run: |
           git config user.name "Solo's Hub bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet && exit 0
-          git commit -m "Anime update $(date -u +%F)"
-          git pull --rebase && git push
+          T=solos-hub-data-upload/tools; [ -d tools ] && T=tools
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 $T/custom_anime.py
+            python3 $T/anime_eps.py
+            git add -A
+            if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+            git commit -q -m "Anime update $(date -u +%F)"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Push rejected (try $i), retrying on the newest data..."
+            sleep $((i * 10))
+          done
+          echo "Push failed 5 times"; exit 1
