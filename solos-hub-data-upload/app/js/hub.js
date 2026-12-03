@@ -1,7 +1,7 @@
 /* Hub shell: navigation between views, Home dashboard, database connection, Release Radar refresh. */
 const HUB=(()=>{
 const $=id=>document.getElementById(id);
-const VIEWS={home:"v-home",radar:"v-radar",anime:"v-anime",guides:"v-guides",gta:"v-gta",poe:"v-poe"};
+const VIEWS={home:"v-home",radar:"v-radar",anime:"v-anime",guides:"v-guides",gta:"v-gta",poe:"v-poe",cguide:"v-cguide"};
 const LEGACY={moves:"gta",cheats:"gta",poe2:"poe"};
 const RADAR_TASK="trig_01JpY16vUeSxCeMJGoPvf2Wr";
 const H={view:"home",noDb:false};
@@ -12,13 +12,14 @@ function go(v,opts){opts=opts||{};v=LEGACY[v]||v;if(!VIEWS[v])v="home";
   for(const [k,id] of Object.entries(VIEWS))$(id).hidden=k!==v;
   document.body.className="v-"+v;
   document.querySelectorAll("[data-nav]").forEach(b=>{const n=b.dataset.nav;
-    const on=n===v||(n==="guides"&&["guides","gta","poe"].includes(v))||(n==="guides-all"&&["guides","gta","poe"].includes(v));
+    const on=n===v||(n==="guides"&&["guides","gta","poe","cguide"].includes(v))||(n==="guides-all"&&["guides","gta","poe","cguide"].includes(v));
     if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   closeMenu();
   const T={home:["Hub","Solo's Hub"],radar:["Release Radar","Release Radar"],anime:["Anime Radar","Anime Radar"],guides:["Gaming Guides","Gaming Guides"],gta:["Gaming Guides","GTA VI · Gaming Guides"],poe:["Gaming Guides","Path of Exile 2 · Gaming Guides"]}[v]||["Hub","Solo's Hub"];
   const lg=$("logo");if(lg)lg.innerHTML="Solo's <span>"+T[0]+"</span>";document.title=T[1];
   if(v==="gta"||v==="poe"){if(opts.tab)G.setTab(v,opts.tab);else G.render(v)}
-  if(v==="guides"){G.status("gta6");G.status("poe2")}
+  if(v==="guides"){G.status("gta6");G.status("poe2");if(typeof CG!=="undefined")CG.cards()}
+  if(v==="cguide"&&typeof CG!=="undefined")CG.view();
   if(v==="home"){renderHome();renderFeed()}
   if(v==="radar")radarStatus();
   if(v==="anime"&&typeof ANIME!=="undefined")ANIME.render();

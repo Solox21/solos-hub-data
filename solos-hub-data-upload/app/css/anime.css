@@ -148,3 +148,6 @@ body.adlg-open{overflow:hidden}
 .aform .ad-act{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
 .abtn[disabled]{opacity:.6;cursor:wait}
 .an-upd{flex-basis:100%;font:600 12px var(--body);color:var(--muted)}
+
+/* top pick: show the poster on phones too */
+@media (max-width:760px){.ahero{grid-template-columns:minmax(0,1fr) 104px;gap:14px;align-items:start}.ahero .ac-art{display:flex;width:104px}.ahero .ac-art b{font-size:13px}}

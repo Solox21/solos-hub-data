@@ -1,10 +1,11 @@
 {
- "v": 7,
+ "v": 12,
  "files": [
   "index.html",
   "manifest.webmanifest",
   "js/anime.js",
   "js/guides.js",
+  "js/cguides.js",
   "js/hub.js",
   "js/radar.js",
   "js/boot.js",

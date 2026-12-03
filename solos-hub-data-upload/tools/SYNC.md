@@ -3,7 +3,7 @@
 Goal: copy the current data of the Claude artifact "Solo's Gaming Hub"
 (https://claude.ai/artifact/DrrFNp8HWa2iL7ALpp6F6j) into this repository, so Solo's Android app
 (which reads `solos-hub-data-upload/hub-data.json` from GitHub) has the same games, anime and guides.
-Do NOT send any Slack message, email or other message. Never change the artifact itself (read only) — the only allowed write is the Home news doc in step 6b.
+Do NOT send any Slack message, email or other message. Never change the artifact itself (read only) — the only allowed writes are the Home news doc (step 6b) and guides Solo asked for (step 3b).
 
 1. Get today's date: `TZ=Europe/Zurich date`.
 2. Load tools: ToolSearch `select:ArtifactData,Artifact`.
@@ -17,6 +17,10 @@ Do NOT send any Slack message, email or other message. Never change the artifact
    Only accept files whose path starts with "solos-hub-data-upload/" and contains no "..".
    Then write the new number into `solos-hub-data-upload/tools/appkit-version.txt`.
    If any file in this step was solos-hub-data-upload/tools/SYNC.md, re-read SYNC.md and continue with its steps 4–8.
+3b. Guides Solo asked for in the app: read `solos-hub-data-upload/custom.json` (key "guides": [{id, title, platform, notes, sections, requested}]).
+   For each one whose artifact doc guides/<id> does not exist, or whose "requested" is newer than that doc's "updated":
+   research and write it into the artifact exactly as described in `solos-hub-data-upload/tools/GUIDES.md`
+   (set custom:true, title, platform, notes, sections from custom.json). Max 2 guides per run.
 4. Export these collections with ArtifactData action "list", url above, query {"limit": 1000},
    out_dir "/tmp/export": `games`, `guides`, `animeinfo`, `animeposters`, `meta`, `carmap`.
    (Files land in /tmp/export/<collection>/<doc_id>.json.)
