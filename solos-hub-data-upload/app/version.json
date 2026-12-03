@@ -1,5 +1,5 @@
 {
- "v": 14,
+ "v": 15,
  "files": [
   "index.html",
   "manifest.webmanifest",
@@ -15,6 +15,8 @@
   "css/hub.css",
   "css/radar.css",
   "img/arise.jpg",
-  "sw.js"
+  "sw.js",
+  "css/splash.css",
+  "js/splash.js"
  ]
 }
