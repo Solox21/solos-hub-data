@@ -30,7 +30,7 @@
 #splash .sp-hero::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 55% 45%,rgba(150,90,230,.12) 30%,rgba(95,40,170,.75) 100%);mix-blend-mode:multiply}
 /* pulsing glow on the eye */
-#splash .sp-eye{position:absolute;left:66.5%;top:44.5%;width:16%;aspect-ratio:1;margin:-8% 0 0 -8%;border-radius:50%;
+#splash .sp-eye{position:absolute;left:62.1%;top:53.1%;width:12%;aspect-ratio:1;margin:-6% 0 0 -6%;border-radius:50%;
   background:radial-gradient(circle,rgba(255,180,255,.95) 0,rgba(214,92,255,.7) 22%,rgba(178,107,255,0) 70%);
   mix-blend-mode:screen;animation:sp-eye 1.1s ease-in-out infinite}
 @keyframes sp-eye{0%,100%{transform:scale(.7);opacity:.55}50%{transform:scale(1.15);opacity:1}}
