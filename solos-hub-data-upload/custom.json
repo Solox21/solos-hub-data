@@ -21,17 +21,5 @@
    "video": "https://www.youtube.com/watch?v=o0PrjF7u8ow"
   }
  ],
- "guides": [
-  {
-   "id": "zelda-ocarina-of-time",
-   "title": "Zelda ocarina of time",
-   "platform": "Swicth 2",
-   "notes": "",
-   "sections": [
-    "walkthrough",
-    "beginner"
-   ],
-   "requested": "2026-12-03T18:03:22.190Z"
-  }
- ]
+ "guides": []
 }
